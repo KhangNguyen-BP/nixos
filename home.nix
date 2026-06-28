@@ -1,0 +1,1 @@
+/home/flow/.config/home-manager/home.nix
