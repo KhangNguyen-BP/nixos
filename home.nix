@@ -49,10 +49,15 @@
   };
  
   programs.alacritty = {
-    enable = true;
+    enable = true; 
     settings = {
       terminal.shell = {
         program = "${pkgs.tmux}/bin/tmux";
+      };
+      colors = {
+        primary = {
+	  background = "#282a36";
+        };
       };
     };
   };
@@ -71,6 +76,9 @@
 
   programs.fish = {
     enable = true;
+    shellAliases = {
+      wattage = "sudo turbostat --show 'PkgWatt' -i 5";
+    };
     interactiveShellInit = ''
       set fish_greeting
     '';
@@ -96,6 +104,15 @@
       bind c new-window -c "#{pane_current_path}"
     '';
 
+  };
+
+  programs.btop = {
+    enable = true;
+
+  # Customize btop.config options
+    settings = {
+      color_theme = "dracula";
+    };
   }; 
 
   # Home Manager is pretty good at managing dotfiles. The primary way to manage

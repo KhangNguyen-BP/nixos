@@ -28,6 +28,14 @@
 
   # Use latest kernel
   boot.kernelPackages = pkgs.linuxPackages_latest;
+  # Enable OSProber to show other OS in boot menu
+  boot.supportedFilesystems = [ "ntfs" ];
+
+  # Enable rotation
+  hardware.sensor.iio.enable = true;
+  
+  # Enable msr for turbostat
+  hardware.cpu.x86.msr.enable = true;
 
   networking.hostName = "nixos"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
@@ -61,12 +69,25 @@
   services.xserver.enable = true;
 
   # Enable the GNOME Desktop Environment.
-  services.displayManager.gdm.enable = true;
-  services.desktopManager.gnome.enable = true;
-  services.gnome.core-apps.enable = false;
-  services.gnome.games.enable = false;
-  services.gnome.gnome-browser-connector.enable = false;
-  environment.gnome.excludePackages = with pkgs; [ gnome-tour gnome-user-docs ];
+  #services.displayManager.gdm.enable = true;
+  #services.desktopManager.gnome.enable = true;
+  #services.gnome.core-apps.enable = false;
+  #services.gnome.games.enable = false;
+  #services.gnome.gnome-browser-connector.enable = false;
+  #environment.gnome.excludePackages = with pkgs; [ gnome-tour gnome-user-docs ];
+
+  # Enable the KDE Plasma Desktop Environment.
+  services = {
+    desktopManager.plasma6.enable = true;
+    displayManager.sddm.enable = true;
+    displayManager.sddm.wayland.enable = true;
+  };
+
+  # Enable Bluetooth for KDE
+  hardware.bluetooth = {
+    enable = true;
+    powerOnBoot = true;
+  };
 
   # Configure keymap in X11
   services.xserver.xkb = {
@@ -122,6 +143,7 @@
   gnome-text-editor
   nautilus
   mullvad-vpn
+  linuxKernel.packages.linux_6_1.turbostat
   libvirt
   qemu
   ];
@@ -150,13 +172,6 @@
 
   # Enable USB rediction
   virtualisation.spiceUSBRedirection.enable = true;
-
-  # Mount Drives
-  #fileSystems."/mnt/Storage" = {
-  #  device = "/dev/nvme0n1p5";
-  #  fsType = "ntfs3";
-  #  options = [ "defaults" "nofail" "users" "exec" ];
-  #};
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
