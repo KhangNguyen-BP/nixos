@@ -12,9 +12,14 @@
     fastfetch
     btop
     tmux
-    alacritty 
+    alacritty
+    kitty
+    ghostty
+    yazi
+    superfile
+     
   ];
-
+  
   dconf.enable = true;
   dconf.settings = {
     "org/gnome/desktop/interface" = {
@@ -62,6 +67,18 @@
     };
   };
 
+  programs.kitty = {
+    enable = true;
+    settings = {
+      dynamic_background_opacity = true;
+      background_opacity = "0.9";
+      background_blur = 1;
+      background = "#282a36";
+      shell = "${pkgs.tmux}/bin/tmux";
+    };
+    themeFile = "Dracula";
+  };
+ 
   programs.bash = {
     enable = true;
     enableCompletion = true;
@@ -78,6 +95,7 @@
     enable = true;
     shellAliases = {
       wattage = "sudo turbostat --show 'PkgWatt' -i 5";
+
     };
     interactiveShellInit = ''
       set fish_greeting
@@ -91,9 +109,9 @@
     mouse = true; # Enable mouse support
     prefix = "C-Space"; # Change prefi from C-b to C-Spacebar
     extraConfig = ''
-      set -g default-terminal "screen-256color"
+      set -g default-terminal screen-256color
       set -g history-limit 500000
-
+      set -g status-style bg=default
       # Split horzontally with |
       bind '|' split-window -h -c "#{pane_current_path}"
 

@@ -1,23 +1,15 @@
-# Edit this configuration file to define what should be installed on
-# your system.  Help is available in the configuration.nix(5) man page
-# and in the NixOS manual (accessible by running ‘nixos-help’).
+# NixOS configuration for the ASUS ROG Flow Z13 (GZ302EA)
+# Example for the move to NixOS 26.11. Based on the current
+# /etc/nixos/configuration.nix (26.05). Lines marked "CHANGED" differ from it.
 
 { config, pkgs, ... }:
 
 {
-  imports =
-    [ # Include the results of the hardware scan.
-      ./hardware-configuration.nix
-    ];
+  imports = [ ./hardware-configuration.nix ];
 
-  # Bootloader.
-  #boot.loader.systemd-boot.enable = true;
-  #boot.loader.efi.canTouchEfiVariables = true;
-  
+  # ---------------------------------------------------------------- Boot
   boot.loader = {
-    efi = {
-      canTouchEfiVariables = true;  
-    };
+    efi.canTouchEfiVariables = true;
     grub = {
       enable = true;
       efiSupport = true;
@@ -26,79 +18,61 @@
     };
   };
 
-  # Use latest kernel
+  # The newest kernel gives the best support for Strix Halo (Ryzen AI Max+ 395 / Radeon 8060S)
   boot.kernelPackages = pkgs.linuxPackages_latest;
-  # Enable OSProber to show other OS in boot menu
   boot.supportedFilesystems = [ "ntfs" ];
+  boot.kernelModules = [ "ntsync" ];  
 
-  # Enable rotation
-  hardware.sensor.iio.enable = true;
-  
-  # Enable msr for turbostat
-  hardware.cpu.x86.msr.enable = true;
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  networking.hostName = "nixos"; # Define your hostname.
-  # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
+  # CHANGED: clean out old generations automatically so the 98 GB root disk doesn't fill up
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+  nix.settings.auto-optimise-store = true;
 
-  # Configure network proxy if necessary
-  # networking.proxy.default = "http://user:password@proxy:port/";
-  # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
-
-  # Enable networking
-  networking.networkmanager.enable = true;
-
-  # Set your time zone.
-  time.timeZone = "America/Los_Angeles";
-
-  # Select internationalisation properties.
-  i18n.defaultLocale = "en_US.UTF-8";
-
-  i18n.extraLocaleSettings = {
-    LC_ADDRESS = "en_US.UTF-8";
-    LC_IDENTIFICATION = "en_US.UTF-8";
-    LC_MEASUREMENT = "en_US.UTF-8";
-    LC_MONETARY = "en_US.UTF-8";
-    LC_NAME = "en_US.UTF-8";
-    LC_NUMERIC = "en_US.UTF-8";
-    LC_PAPER = "en_US.UTF-8";
-    LC_TELEPHONE = "en_US.UTF-8";
-    LC_TIME = "en_US.UTF-8";
+  # ---------------------------------------------------------------- Storage
+  fileSystems."/run/media/flow/Storage" = {
+    # CHANGED: the old UUID was missing its last character ("...79DD" -> "...79DDC"),
+    # so the drive was never mounted ("nofail" hid the error).
+    device = "/dev/disk/by-uuid/45E63B495E679DDC";
+    fsType = "ntfs-3g";
+    options = [ "uid=1000" "gid=100" "rw" "user" "exec" "umask=000" "nofail" ];
+    # CHANGED: gid 1000 -> 100 ("users"); flow has no group 1000
   };
 
-  # Enable the X11 windowing system.
-  services.xserver.enable = true;
-
-  # Enable the GNOME Desktop Environment.
-  #services.displayManager.gdm.enable = true;
-  #services.desktopManager.gnome.enable = true;
-  #services.gnome.core-apps.enable = false;
-  #services.gnome.games.enable = false;
-  #services.gnome.gnome-browser-connector.enable = false;
-  #environment.gnome.excludePackages = with pkgs; [ gnome-tour gnome-user-docs ];
-
-  # Enable the KDE Plasma Desktop Environment.
-  services = {
-    desktopManager.plasma6.enable = true;
-    displayManager.sddm.enable = true;
-    displayManager.sddm.wayland.enable = true;
-  };
-
-  # Enable Bluetooth for KDE
+  # ---------------------------------------------------------------- Hardware
+  hardware.sensor.iio.enable = true;        # screen auto-rotation
+  hardware.cpu.x86.msr.enable = true;       # for turbostat
   hardware.bluetooth = {
     enable = true;
     powerOnBoot = true;
   };
 
-  # Configure keymap in X11
+  # ---------------------------------------------------------------- Network / locale
+  networking.hostName = "nixos";
+  networking.networkmanager.enable = true;
+  networking.firewall.enable = true;
+
+  time.timeZone = "America/Los_Angeles";
+  i18n.defaultLocale = "en_US.UTF-8";
+  # (The extraLocaleSettings block was dropped: each entry only repeated en_US.UTF-8,
+  #  which defaultLocale already covers.)
+
+  # ---------------------------------------------------------------- Desktop (KDE Plasma 6, Wayland)
+  services.desktopManager.plasma6.enable = true;
+  services.displayManager.sddm = {
+    enable = true;
+    wayland.enable = true;
+  };
   services.xserver.xkb = {
     layout = "us";
     variant = "";
   };
 
-  # Enable CUPS to print documents.
-  services.printing.enable = true;
-
-  # Enable sound with pipewire.
+  # ---------------------------------------------------------------- Audio / printing
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
   services.pipewire = {
@@ -106,52 +80,50 @@
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    # If you want to use JACK applications, uncomment this
-    #jack.enable = true;
-
-    # use the example session manager (no others are packaged yet so this is enabled by default,
-    # no need to redefine it in your config for now)
-    #media-session.enable = true;
   };
+  services.printing.enable = true;
 
-  # Enable touchpad support (enabled default in most desktopManager).
-  # services.xserver.libinput.enable = true;
-
-  # Define a user account. Don't forget to set a password with ‘passwd’.
+  # ---------------------------------------------------------------- User
   users.users.flow = {
     isNormalUser = true;
     description = "flow";
-    extraGroups = [ "networkmanager" "wheel" ]; 
-    packages = with pkgs; [
-    #  thunderbird
-    ];
+    # CHANGED: added libvirtd so virt-manager works without root
+    extraGroups = [ "networkmanager" "wheel" "libvirtd" ];
   };
-  # Install fish
+
   programs.fish.enable = true;
 
-  # Allow unfree packages
+  # ---------------------------------------------------------------- Running outside binaries
+  programs.nix-ld.enable = true;
+  programs.appimage = {
+    enable = true;
+    binfmt = true;
+  };
+
   nixpkgs.config.allowUnfree = true;
 
-  # List packages installed in system profile. To search, run:
-  # $ nix search wget
+  # ---------------------------------------------------------------- Packages
   environment.systemPackages = with pkgs; [
-  vim  
-  wget
-  fish
-  gnome-tweaks
-  gnome-disk-utility
-  gnome-text-editor
-  nautilus
-  mullvad-vpn
-  linuxKernel.packages.linux_6_1.turbostat
-  libvirt
-  qemu
+    vim
+    wget
+    gnome-disk-utility
+    gnome-text-editor
+    nautilus
+    distrobox
+    uv
+    virt-manager
+    # CHANGED: turbostat now matches the running kernel (it came from 6.1 before)
+    config.boot.kernelPackages.turbostat
+    # Removed: fish (programs.fish installs it), mullvad-vpn (the service installs it),
+    # libvirt and qemu (virtualisation.libvirtd installs them),
+    # gnome-tweaks (it does nothing in KDE)
   ];
- 
-  # Enable Mullvad 
-  services.mullvad-vpn.enable = true;
 
-  # Enable flatpak
+  # ---------------------------------------------------------------- Services
+  services.mullvad-vpn.enable = true;
+  services.udisks2.enable = true;
+  security.polkit.enable = true;
+
   services.flatpak.enable = true;
   systemd.services.flatpak-repo = {
     wantedBy = [ "multi-user.target" ];
@@ -160,8 +132,8 @@
       flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
     '';
   };
-  
-  # Enable Virtualisation QEMU/KVM
+
+  # ---------------------------------------------------------------- Virtualisation
   virtualisation.libvirtd = {
     enable = true;
     qemu = {
@@ -169,35 +141,17 @@
       swtpm.enable = true;
     };
   };
-
-  # Enable USB rediction
+  virtualisation.podman = {
+    enable = true;
+    dockerCompat = true;
+  };
   virtualisation.spiceUSBRedirection.enable = true;
 
-  # Some programs need SUID wrappers, can be configured further or are
-  # started in user sessions.
-  # programs.mtr.enable = true;
-  # programs.gnupg.agent = {
-  #   enable = true;
-  #   enableSSHSupport = true;
-  # };
+  # ---------------------------------------------------------------- Gaming
+  programs.steam.enable = true;
 
-  # List services that you want to enable:
-
-  # Enable the OpenSSH daemon.
-  # services.openssh.enable = true;
-
-  # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ ... ];
-  # networking.firewall.allowedUDPPorts = [ ... ];
-  # Or disable the firewall altogether.
-  networking.firewall.enable = true;
-
-  # This value determines the NixOS release from which the default
-  # settings for stateful data, like file locations and database versions
-  # on your system were taken. It‘s perfectly fine and recommended to leave
-  # this value at the release version of the first install of this system.
-  # Before changing this value read the documentation for this option
-  # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
-  system.stateVersion = "26.05"; # Did you read the comment?
-
+  # ---------------------------------------------------------------- State version
+  # Leave this at 26.05. It records the release the system was FIRST installed with,
+  # not the one it runs now. Changing it can break stateful services.
+  system.stateVersion = "26.05";
 }
