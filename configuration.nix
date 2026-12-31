@@ -63,10 +63,29 @@
 
   # ---------------------------------------------------------------- Desktop (KDE Plasma 6, Wayland)
   services.desktopManager.plasma6.enable = true;
-  services.displayManager.sddm = {
-    enable = true;
-    wayland.enable = true;
-  };
+  # No KDE mail/calendar apps (KMail, Kontact, KTnef, Merkuro, import wizard)
+  programs.kde-pim.enable = false;
+  environment.plasma6.excludePackages = with pkgs.kdePackages; [ elisa qrca ];
+  # KWrite is part of the Kate package, so remove only its launcher and command
+  environment.extraSetup = ''
+    rm -f $out/share/applications/org.kde.kwrite.desktop $out/bin/kwrite
+  '';
+    services.desktopManager.gnome.enable = true;
+
+  # No default GNOME apps
+  services.gnome.core-apps.enable = false;
+  services.gnome.core-developer-tools.enable = false;
+  services.gnome.games.enable = false;
+  services.gnome.gnome-initial-setup.enable = false;
+  environment.gnome.excludePackages = with pkgs; [ gnome-tour gnome-user-docs ];
+
+  # Keep GNOME from taking over text input in KDE (on-screen keyboard)
+  i18n.inputMethod.enable = false;
+  services.displayManager.gdm.enable = true;
+  #services.displayManager.sddm = {
+  #  enable = true;
+  #  wayland.enable = true;
+  #};
   services.xserver.xkb = {
     layout = "us";
     variant = "";
@@ -111,7 +130,7 @@
     nautilus
     distrobox
     uv
-    virt-manager
+    #virt-manager
     # CHANGED: turbostat now matches the running kernel (it came from 6.1 before)
     config.boot.kernelPackages.turbostat
     # Removed: fish (programs.fish installs it), mullvad-vpn (the service installs it),
@@ -146,7 +165,8 @@
     dockerCompat = true;
   };
   virtualisation.spiceUSBRedirection.enable = true;
-
+  virtualisation.waydroid.enable = true; 
+  virtualisation.waydroid.package = pkgs.waydroid-nftables;
   # ---------------------------------------------------------------- Gaming
   programs.steam.enable = true;
 

@@ -1,0 +1,190 @@
+--- a/src/inputpanelwindow.cpp
++++ b/src/inputpanelwindow.cpp
+@@ -32,9 +32,42 @@
+     }
+     m_interactiveRegion = interactiveRegion;
+     Q_EMIT interactiveRegionChanged();
++    updateMask();
++}
++
++bool InputPanelWindow::floating() const
++{
++    return m_floating;
++}
+ 
++void InputPanelWindow::setFloating(bool floating)
++{
++    if (floating == m_floating) {
++        return;
++    }
++    m_floating = floating;
++    Q_EMIT floatingChanged();
++    updateMask();
++}
++
++void InputPanelWindow::resizeEvent(QResizeEvent *event)
++{
++    QQuickWindow::resizeEvent(event);
++    updateMask();
++}
++
++void InputPanelWindow::updateMask()
++{
+     // Set only a part of the window to be interactive
+-    setMask(QRegion(m_interactiveRegion));
++    QRegion region(m_interactiveRegion);
++    if (m_floating) {
++        // KWin aligns the bounding box of the input region to the bottom of the screen.
++        // Stretch it over the whole window with two single pixels, so that the panel
++        // stays wherever it was dragged.
++        region += QRect(0, 0, 1, 1);
++        region += QRect(width() - 1, height() - 1, 1, 1);
++    }
++    setMask(region);
+ }
+ 
+ void InputPanelWindow::showSettings()
+--- a/src/inputpanelwindow.h
++++ b/src/inputpanelwindow.h
+@@ -18,6 +18,7 @@
+     Q_OBJECT
+     QML_ELEMENT
+ 
++    Q_PROPERTY(bool floating READ floating WRITE setFloating NOTIFY floatingChanged)
+     Q_PROPERTY(QRect interactiveRegion READ interactiveRegion WRITE setInteractiveRegion NOTIFY interactiveRegionChanged)
+ 
+ public:
+@@ -29,6 +30,10 @@
+     QRect interactiveRegion() const;
+     void setInteractiveRegion(QRect interactiveRegion);
+ 
++    // Whether the panel is placed freely in the window instead of at the bottom of the screen.
++    bool floating() const;
++    void setFloating(bool floating);
++
+     Q_INVOKABLE void showSettings();
+ 
+     /**
+@@ -41,7 +46,14 @@
+ 
+ Q_SIGNALS:
+     void interactiveRegionChanged();
++    void floatingChanged();
++
++protected:
++    void resizeEvent(QResizeEvent *event) override;
+ 
+ private:
++    void updateMask();
++
++    bool m_floating = false;
+     QRect m_interactiveRegion;
+ };
+--- a/src/qml/main.qml
++++ b/src/qml/main.qml
+@@ -5,6 +5,7 @@
+     SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+ */
+ 
++import QtCore
+ import QtQuick
+ import QtQuick.VirtualKeyboard
+ import QtQuick.VirtualKeyboard.Settings
+@@ -58,6 +59,16 @@
+         onCandidateSelected: (index) => thing.overlayController.commitCandidate(index)
+     }
+ 
++    floating: !PlasmaKeyboardSettings.panelFillScreenWidth
++
++    // Position within the free space, from 0 to 1, so that it survives rotation
++    Settings {
++        id: position
++        category: "FloatingPanel"
++        property real horizontal: 0.5
++        property real vertical: 1
++    }
++
+     interactiveRegion: Qt.rect(panelWrapper.x, panelWrapper.y, panelWrapper.width, panelWrapper.height)
+ 
+     Kirigami.ShadowedRectangle {
+@@ -78,7 +89,6 @@
+ 
+         // Provide shadow and radius when the keyboard is detached from edges
+         corners {
+-            // The window isn't floating, so only curve the top
+             bottomLeftRadius: Kirigami.Units.cornerRadius
+             bottomRightRadius: Kirigami.Units.cornerRadius
+             topLeftRadius: isFullScreenWidth ? 0 : Kirigami.Units.cornerRadius
+@@ -89,22 +99,67 @@
+             color: Qt.rgba(0, 0, 0, 0.3)
+         }
+ 
+-        // Starting x and y centers the panel on the bottom
+-        x: (root.width / 2) - (width / 2)
+-        y: root.height - height
++        // KWin places the window above the desktop panel, which pushes its top edge off
++        // the screen. Keep the drag handle out of that area.
++        readonly property real minimumY: Math.min(80, maximumY)
++        readonly property real maximumX: Math.max(0, root.width - width)
++        readonly property real maximumY: Math.max(0, root.height - height)
++
++        x: isFullScreenWidth ? (root.width - width) / 2 : position.horizontal * maximumX
++        y: isFullScreenWidth ? root.height - height : minimumY + position.vertical * (maximumY - minimumY)
+ 
+         // Padding for background corners and panel drag area
+         readonly property real padding: isFullScreenWidth ? 0 : Kirigami.Units.largeSpacing
+ 
+         // Never let width & height to be 0, otherwise it can cause problems for setting interactiveRegion
+         width: inputPanel.width > 0 ? (inputPanel.width + padding * 2) : 100
+-        height: inputPanel.height > 0 ? (inputPanel.height + padding * 2) : 100
++        height: inputPanel.height > 0 ? (inputPanel.height + padding * 2 + dragHandle.height) : 100
++
++        // Drag to move, double tap to go back to the bottom center
++        Item {
++            id: dragHandle
++            visible: !panelWrapper.isFullScreenWidth
++            width: parent.width
++            height: visible ? 28 : 0
++
++            Rectangle {
++                anchors.centerIn: parent
++                width: 64
++                height: 5
++                radius: height / 2
++                color: Kirigami.Theme.textColor
++                opacity: dragHandler.active ? 0.9 : 0.4
++            }
++
++            DragHandler {
++                id: dragHandler
++                target: null
++                property point start
++                onActiveChanged: if (active) {
++                    start = Qt.point(panelWrapper.x, panelWrapper.y);
++                }
++                onActiveTranslationChanged: if (active) {
++                    const clamp = (value) => Math.max(0, Math.min(1, value));
++                    const rangeX = panelWrapper.maximumX;
++                    const rangeY = panelWrapper.maximumY - panelWrapper.minimumY;
++                    position.horizontal = rangeX > 0 ? clamp((start.x + activeTranslation.x) / rangeX) : 0.5;
++                    position.vertical = rangeY > 0 ? clamp((start.y + activeTranslation.y - panelWrapper.minimumY) / rangeY) : 1;
++                }
++            }
++
++            TapHandler {
++                onDoubleTapped: {
++                    position.horizontal = 0.5;
++                    position.vertical = 1;
++                }
++            }
++        }
+ 
+         InputPanel {
+             id: inputPanel
+             anchors {
+                 top: parent.top
+-                topMargin: parent.padding
++                topMargin: parent.padding + dragHandle.height
+                 left: parent.left
+                 leftMargin: parent.padding
+             }

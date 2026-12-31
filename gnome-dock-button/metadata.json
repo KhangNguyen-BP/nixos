@@ -1,0 +1,6 @@
+{
+  "uuid": "dock-button@flow.local",
+  "name": "Dock Button",
+  "description": "Top bar button that shows or hides Dash to Dock",
+  "shell-version": ["51", "52", "53"]
+}

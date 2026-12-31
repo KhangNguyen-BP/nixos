@@ -1,0 +1,17 @@
+#keyboard.floating-keyboard {
+  border-radius: 16px;
+  padding: 0 8px 8px 8px;
+  box-shadow: 0 2px 10px 0 rgba(0, 0, 0, 0.45);
+}
+.floating-keyboard-handle {
+  height: 26px;
+}
+.floating-keyboard-pill {
+  width: 64px;
+  height: 5px;
+  border-radius: 3px;
+  background-color: rgba(160, 160, 165, 0.6);
+}
+.floating-keyboard-handle.dragging .floating-keyboard-pill {
+  background-color: rgba(190, 190, 195, 1);
+}

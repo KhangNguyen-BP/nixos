@@ -1,0 +1,7 @@
+{
+  "uuid": "floating-keyboard@flow.local",
+  "name": "Floating Keyboard",
+  "description": "Makes the on-screen keyboard narrow and floating, with a handle to drag it",
+  "shell-version": ["51", "52", "53"],
+  "session-modes": ["user", "unlock-dialog"]
+}

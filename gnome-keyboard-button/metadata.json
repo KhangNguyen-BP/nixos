@@ -1,0 +1,6 @@
+{
+  "uuid": "keyboard-button@flow.local",
+  "name": "Keyboard Button",
+  "description": "Top bar button that opens or closes the on-screen keyboard",
+  "shell-version": ["51", "52", "53"]
+}

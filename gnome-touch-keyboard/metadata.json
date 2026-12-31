@@ -1,0 +1,7 @@
+{
+  "uuid": "touch-keyboard@flow.local",
+  "name": "Touch Keyboard",
+  "description": "Opens the on-screen keyboard on touch even when a physical keyboard is attached",
+  "shell-version": ["51", "52", "53"],
+  "session-modes": ["user", "unlock-dialog"]
+}

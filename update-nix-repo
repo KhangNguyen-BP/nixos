@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Refreshes the copy in /etc/nixos, then shows what changed in the config repo and how
+# to save it. It does not commit. ~/nixos is the real configuration: edit files here.
+# It also registers new files with git, because flakes ignore files git doesn't know.
+# usage: update-nix-repo
+set -euo pipefail
+
+repo="$HOME/nixos"
+copy=/etc/nixos
+files=(flake.nix flake.lock configuration.nix hardware-configuration.nix)
+cd "$repo"
+
+if [ -L "$copy" ]; then
+  echo "error: $copy is a link, expected a folder" >&2
+  exit 1
+fi
+changed=()
+for file in "${files[@]}"; do
+  cmp -s "$file" "$copy/$file" || changed+=("$file")
+done
+if [ ${#changed[@]} -gt 0 ]; then
+  echo "Copying to $copy: ${changed[*]}"
+  sudo install -m 644 "${changed[@]}" "$copy/"
+fi
+
+git add -A
+if [ -z "$(git status --porcelain)" ]; then
+  echo "Already up to date, nothing to commit."
+  exit
+fi
+echo "Changes in $repo:"
+git status --short
+echo
+echo "To save them:"
+echo "  cd $repo && git commit -m \"Update config\" && git push"
